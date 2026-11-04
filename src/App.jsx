@@ -1929,6 +1929,23 @@ function CellsPanel({session,showToast}){
     try{const r=await fetch(`https://viacep.com.br/ws/${c}/json/`);const d=await r.json();if(!d.erro){setForm(p=>({...p,street:d.logradouro||"",neighborhood:d.bairro||""}))}}catch{}
   }
 
+  async function garantirAcesso(memberId,role,cellId){
+    const m=members.find(x=>x.id===memberId)
+    const{data:ja}=await supabase.from("users").select("id,role").eq("member_id",memberId).maybeSingle()
+    if(ja){
+      if(ja.role==="admin"||ja.role==="supervisor")return"gestor"
+      await supabase.from("users").update({role,cell_id:cellId,active:true}).eq("member_id",memberId)
+      return"ok"
+    }
+    const cpf=(m?.cpf||"").replace(/\D/g,"")
+    const temContato=!!(cpf||(m?.phone||"").replace(/\D/g,"")||(m?.email||"").trim())
+    if(!temContato)return"sem-contato"
+    const{error}=await supabase.from("users").insert({member_id:memberId,cpf:cpf||null,name:m?.name||"",role,cell_id:cellId,active:true})
+    if(error)return"erro"
+    await supabase.rpc("def_senha_membro",{p_member_id:memberId,p_senha:SENHA_PADRAO})
+    return"criado"
+  }
+
   async function save(){
     if(!form.name.trim()){showToast("Nome é obrigatório","error");return}
     const nextDate=form.auto_create_meetings?getNextMeetingDate(form.day):null
@@ -1953,12 +1970,13 @@ function CellsPanel({session,showToast}){
       //    Só mexe em quem é leader/secretary (nunca em admin/supervisor).
       await supabase.from("users").update({role:"member"}).eq("cell_id",cellId).in("role",["leader","secretary"])
       // 2) coloca os designados agora. (member->leader/secretary; nunca rebaixa gestor)
-      const PROMOVIVEIS=["member","leader","secretary"]
-      for(const id of form.leaders_ids)await supabase.from("users").update({role:"leader",cell_id:cellId}).eq("member_id",id).in("role",PROMOVIVEIS)
-      for(const id of form.secretaries_ids)await supabase.from("users").update({role:"secretary",cell_id:cellId}).eq("member_id",id).in("role",PROMOVIVEIS)
+      const semAcesso=[]
+      for(const id of (form.leaders_ids||[])){const r=await garantirAcesso(id,"leader",cellId);if(r==="sem-contato")semAcesso.push(id)}
+      for(const id of (form.secretaries_ids||[])){const r=await garantirAcesso(id,"secretary",cellId);if(r==="sem-contato")semAcesso.push(id)}
       // vínculo também na ficha da pessoa, para ela cair na célula certa
       const vinculados=[...form.leaders_ids,...form.secretaries_ids]
       for(const id of vinculados)await supabase.from("members").update({cell_id:cellId}).eq("id",id)
+      if(semAcesso.length){const nomes=semAcesso.map(id=>members.find(m=>m.id===id)?.name||"?").join(", ");showToast(`Atencao: ${nomes} nao tem CPF, telefone nem e-mail. Sem um contato o sistema nao cria login e a funcao nao ativa. Edite a pessoa e adicione um contato.`,"error")}
     }
     setModal(false);setEditing(null);setForm(emptyForm)
   }
