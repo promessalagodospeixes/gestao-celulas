@@ -432,6 +432,17 @@ export default function App(){
           setPage(map[user.role]||"member")
           // já logado: se precisa trocar a senha, força a troca antes de usar o app
           supabase.rpc("preciso_trocar").then(({data})=>{if(data===true)setMustChange(true)}).catch(()=>{})
+          // papel AO VIVO: se o gestor promoveu/rebaixou a pessoa depois do ultimo login, o cracha
+          // guardado fica velho. Buscamos o papel atual no banco e corrigimos a tela sem relogar.
+          supabase.from("users").select("role,cell_id").eq("id",user.id).maybeSingle().then(({data})=>{
+            if(data&&data.role&&(data.role!==user.role||(data.cell_id||null)!==(user.cell_id||null))){
+              const atual={...user,role:data.role,cell_id:data.cell_id}
+              setSession(atual)
+              const map2={admin:"admin",supervisor:"supervisor",leader:"leader",secretary:"secretary",member:"member"}
+              setPage(map2[atual.role]||"member")
+              try{localStorage.setItem("celulas_session",JSON.stringify(atual))}catch(e){}
+            }
+          }).catch(()=>{})
         }
       }else if(saved&&!temCracha){
         // sessão antiga sem crachá (versão anterior do login) — pede login de novo
