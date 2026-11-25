@@ -83,6 +83,7 @@ function parentescoInverso(tipo,generoDoOutro){
 }
 
 const SENHA_PADRAO="123456"
+const WHATSAPP_GESTOR="5521976810029" // numero que recebe os "esqueci a senha"
 const MESES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
 // Uma presença por pessoa/dia/célula. Protege as contas caso sobre linha repetida no banco.
 function dedupeAtt(list){
@@ -592,6 +593,8 @@ function LoginPage({onLogin,showToast}){
   const[showPw,setShowPw]=useState(false)
   const[err,setErr]=useState("")
   const[loading,setLoading]=useState(false)
+  const[forgot,setForgot]=useState(false)
+  const[forgotNome,setForgotNome]=useState("")
 
   async function handleLogin(e){
     e.preventDefault();setErr("");setLoading(true)
@@ -661,7 +664,14 @@ function LoginPage({onLogin,showToast}){
                 {loading?"Entrando...":"Entrar →"}
               </button>
             </form>
-            <p style={{color:"rgba(255,255,255,.35)",fontSize:12,textAlign:"center",margin:"18px 0 0"}}>Use CPF, telefone ou e-mail cadastrado</p>
+            {!forgot&&<button type="button" onClick={()=>setForgot(true)} style={{display:"block",margin:"16px auto 0",background:"none",border:"none",color:"rgba(255,255,255,.6)",fontSize:13,fontWeight:600,cursor:"pointer",textDecoration:"underline"}}>Esqueceu a senha?</button>}
+            {forgot&&<div style={{marginTop:18,paddingTop:18,borderTop:"1px solid rgba(255,255,255,.12)"}}>
+              <p style={{color:"rgba(255,255,255,.78)",fontSize:13,lineHeight:1.55,margin:"0 0 12px"}}>Só o gestor pode redefinir sua senha. Escreva seu nome e toque no botão — você avisa o gestor pelo WhatsApp e ele redefine pra você.</p>
+              <input value={forgotNome} onChange={e=>setForgotNome(e.target.value)} placeholder="Seu nome completo" style={{...inputStyle,marginBottom:12}}/>
+              <a href={`https://wa.me/${WHATSAPP_GESTOR}?text=${encodeURIComponent("Olá! Esqueci minha senha do sistema de células (Promessa Lago dos Peixes). Meu nome: "+(forgotNome.trim()||"(escreva seu nome)")+". Pode redefinir a senha pra mim?")}`} target="_blank" rel="noopener noreferrer" onClick={e=>{if(!forgotNome.trim()){e.preventDefault();showToast&&showToast("Escreva seu nome primeiro","error")}}} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,width:"100%",background:"#25D366",borderRadius:13,color:"#fff",fontSize:15,fontWeight:800,padding:"13px 0",textDecoration:"none",boxSizing:"border-box"}}><Icon name="whatsapp" size={18}/>Avisar o gestor no WhatsApp</a>
+              <button type="button" onClick={()=>setForgot(false)} style={{display:"block",margin:"12px auto 0",background:"none",border:"none",color:"rgba(255,255,255,.5)",fontSize:12.5,fontWeight:600,cursor:"pointer"}}>← Voltar ao login</button>
+            </div>}
+            {!forgot&&<p style={{color:"rgba(255,255,255,.35)",fontSize:12,textAlign:"center",margin:"18px 0 0"}}>Use CPF, telefone ou e-mail cadastrado</p>}
           </div>
         </div>
       </div>
@@ -2376,6 +2386,7 @@ function MembersPanel({session,showToast}){
                 {(()=>{const btn={width:38,height:38,borderRadius:10,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0};return<>
                 {!isInativo&&m.phone&&<a href={whatsappLink(m.phone)} target="_blank" rel="noopener noreferrer" title="WhatsApp" style={{...btn,background:"#dcfce7",color:"#166534",textDecoration:"none"}}><Icon name="whatsapp" size={16}/></a>}
                 {!isInativo&&<button title="Editar" onClick={()=>openEdit(m)} style={{...btn,background:C.primary+"15",color:C.primary}}><Icon name="edit" size={16}/></button>}
+                {!isInativo&&session?.role==="admin"&&<button title="Redefinir senha" onClick={()=>{setNewPw("123456");setPwModal(m.id)}} style={{...btn,background:"#e0e7ff",color:"#4338ca"}}><Icon name="key" size={16}/></button>}
                 {!isInativo&&canInactivate&&<button title="Inativar" onClick={()=>{setInactivateModal(m.id);setInactiveReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={16}/></button>}
                 {!isInativo&&!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button title="Solicitar inativação" onClick={()=>{setRequestInactModal(m.id);setRequestInactReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={16}/></button>}
                 {!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button title="Solicitar exclusão" onClick={()=>{setRequestDeleteModal(m.id);setRequestDeleteReason("")}} style={{...btn,background:"#fee2e2",color:C.danger}}><Icon name="trash" size={16}/></button>}
@@ -2475,7 +2486,7 @@ function MembersPanel({session,showToast}){
 
       <MemberSearchModal open={showInviterSearch} title="Quem convidou?" members={members} onSelect={m=>setForm(p=>({...p,invited_by:m.name}))} onClose={()=>setShowInviterSearch(false)}/>
       {cardModal&&<MemberCard member={cardModal} cells={cells} onClose={()=>setCardModal(null)}/>}
-      {pwModal&&<Modal open title="Redefinir Senha" onClose={()=>setPwModal(null)}><Inp label="Nova Senha" type="password" value={newPw} onChange={setNewPw} placeholder="Mínimo 6 caracteres"/><Btn full onClick={resetPw}>Redefinir Senha</Btn></Modal>}
+      {pwModal&&<Modal open title="Redefinir Senha" onClose={()=>setPwModal(null)}><p style={{fontSize:13,color:"#64748b",lineHeight:1.5,margin:"0 0 14px"}}>Senha temporária para <b>{members.find(x=>x.id===pwModal)?.name||"esta pessoa"}</b>. Avise ela — ao entrar no sistema, vai ser pedido pra criar uma senha nova.</p><Inp label="Senha temporária" value={newPw} onChange={setNewPw} placeholder="Mínimo 6 caracteres"/><Btn full onClick={resetPw}>Redefinir Senha</Btn></Modal>}
       {deleteId&&<Modal open title="Confirmar Exclusão" onClose={()=>setDeleteId(null)}><p style={{color:"#64748b",marginBottom:16}}>Remover permanentemente?</p><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Btn variant="ghost" onClick={()=>setDeleteId(null)}>Cancelar</Btn><Btn variant="danger" onClick={del}>Excluir</Btn></div></Modal>}
 
       <Modal open={!!inactivateModal} onClose={()=>setInactivateModal(null)} title="Inativar Membro">
