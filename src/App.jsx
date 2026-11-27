@@ -4496,16 +4496,16 @@ function ReportsPanel({session}){
       // cabecalho da primeira pagina
       doc.setFillColor(...AZUL);doc.rect(0,0,LARG,26,"F")
       doc.setTextColor(255);doc.setFontSize(14);doc.setFont("helvetica","bold")
-      doc.text(TAB_LABELS[reportTab],14,12)
+      doc.text(TAB_LABELS[reportTab],10,12)
       doc.setFontSize(9);doc.setFont("helvetica","normal")
-      doc.text(`Promessa Lago dos Peixes  |  ${cellName}  |  Gerado em ${hoje}`,14,19)
+      doc.text(`Promessa Lago dos Peixes  |  ${cellName}  |  Gerado em ${hoje}`,10,19)
       let y=34
 
       const resumo=(itens)=>{
         doc.setTextColor(60);doc.setFontSize(9)
-        const larg=(LARG-28)/itens.length
+        const larg=(LARG-20)/itens.length
         itens.forEach((it,i)=>{
-          const x=14+i*larg
+          const x=10+i*larg
           doc.setFillColor(244,247,250);doc.roundedRect(x,y,larg-3,16,2,2,"F")
           doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(...AZUL)
           doc.text(String(it[1]),x+larg/2-1.5,y+7,{align:"center"})
@@ -4515,14 +4515,16 @@ function ReportsPanel({session}){
         y+=22
       }
 
-      const tabela=(head,body)=>{
+      const tabela=(head,body,opts={})=>{
         autoTable(doc,{
           startY:y,head:[head],body,
           theme:"striped",
           styles:{fontSize:8,cellPadding:2.2,overflow:"linebreak"},
           headStyles:{fillColor:AZUL,textColor:255,fontStyle:"bold",fontSize:8},
           alternateRowStyles:{fillColor:[247,250,252]},
-          margin:{left:14,right:14,top:20},
+          margin:{left:10,right:10,top:20},
+          columnStyles:opts.columnStyles||{},
+          didParseCell:opts.didParseCell,
           didDrawPage:(d)=>{
             if(d.pageNumber>1){
               doc.setFillColor(...AZUL);doc.rect(0,0,LARG,12,"F")
@@ -4550,7 +4552,7 @@ function ReportsPanel({session}){
             m.pct===null?"-":m.pct+"%",
             m.att.present,m.att.absences,m.att.justified,
             m.consecutive>0?String(m.consecutive):"-",
-          ]))
+          ]),{columnStyles:{0:{cellWidth:51},1:{cellWidth:34},2:{cellWidth:22,halign:"center"},3:{cellWidth:15,halign:"center"},4:{cellWidth:20,halign:"center"},5:{cellWidth:15,halign:"center"},6:{cellWidth:13,halign:"center"},7:{cellWidth:20,halign:"center"}},didParseCell:(data)=>{if(data.section!=="body")return;const cor={"Crítico":{bg:[254,226,226],tx:[185,28,28]},"Atenção":{bg:[254,243,199],tx:[180,83,9]},"Regular":{bg:[220,252,231],tx:[22,101,52]},"Sem registro":{bg:[241,245,249],tx:[100,116,139]}};if(data.column.index===2){const c=cor[String(data.cell.raw)];if(c){data.cell.styles.fillColor=c.bg;data.cell.styles.textColor=c.tx;data.cell.styles.fontStyle="bold"}}else if(data.column.index===3){const sc=data.row.cells[2];const c=sc&&cor[String(sc.raw)];if(c){data.cell.styles.textColor=c.tx;data.cell.styles.fontStyle="bold"}}}})
       }
 
       if(reportTab==="celulas"){
