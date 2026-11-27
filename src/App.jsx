@@ -2163,6 +2163,7 @@ function MembersPanel({session,showToast}){
   const[showInactive,setShowInactive]=useState(false)
   const[inactivateModal,setInactivateModal]=useState(null)
   const[inactiveReason,setInactiveReason]=useState("")
+  const[deleteReason,setDeleteReason]=useState("")
   const[reactivateModal,setReactivateModal]=useState(null)
   const[requestInactModal,setRequestInactModal]=useState(null)
   const[requestInactReason,setRequestInactReason]=useState("")
@@ -2282,10 +2283,12 @@ function MembersPanel({session,showToast}){
 
   async function del(){
     if(session?.role!=="admin"){showToast("Apenas o gestor pode excluir","error");return}
+    if(!deleteReason.trim()){showToast("Informe o motivo da exclusão","error");return}
+    const alvo=members.find(x=>x.id===deleteId)
     await supabase.from("users").delete().eq("member_id",deleteId)
     await supabase.from("members").delete().eq("id",deleteId)
-    await addLog(session,"delete","Cadastro removido")
-    showToast("Removido");setDeleteId(null)
+    await addLog(session,"delete",`Cadastro removido: ${alvo?.name||"?"} — Motivo: ${deleteReason.trim()}`)
+    showToast("Removido");setDeleteId(null);setDeleteReason("")
   }
 
   async function resetPw(){
@@ -2383,15 +2386,15 @@ function MembersPanel({session,showToast}){
               </div>
               {/* ações: linha de ícones */}
               <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}>
-                {(()=>{const btn={width:38,height:38,borderRadius:10,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0};return<>
-                {!isInativo&&m.phone&&<a href={whatsappLink(m.phone)} target="_blank" rel="noopener noreferrer" title="WhatsApp" style={{...btn,background:"#dcfce7",color:"#166534",textDecoration:"none"}}><Icon name="whatsapp" size={16}/></a>}
-                {!isInativo&&<button title="Editar" onClick={()=>openEdit(m)} style={{...btn,background:C.primary+"15",color:C.primary}}><Icon name="edit" size={16}/></button>}
-                {!isInativo&&session?.role==="admin"&&<button title="Redefinir senha" onClick={()=>{setNewPw("123456");setPwModal(m.id)}} style={{...btn,background:"#e0e7ff",color:"#4338ca"}}><Icon name="key" size={16}/></button>}
-                {!isInativo&&canInactivate&&<button title="Inativar" onClick={()=>{setInactivateModal(m.id);setInactiveReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={16}/></button>}
-                {!isInativo&&!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button title="Solicitar inativação" onClick={()=>{setRequestInactModal(m.id);setRequestInactReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={16}/></button>}
-                {!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button title="Solicitar exclusão" onClick={()=>{setRequestDeleteModal(m.id);setRequestDeleteReason("")}} style={{...btn,background:"#fee2e2",color:C.danger}}><Icon name="trash" size={16}/></button>}
-                {isInativo&&canInactivate&&<button title="Reativar" onClick={()=>setReactivateModal(m.id)} style={{...btn,background:"#dcfce7",color:C.success}}><Icon name="play" size={16}/></button>}
-                {session?.role==="admin"&&<button title="Excluir" onClick={()=>setDeleteId(m.id)} style={{...btn,background:"#fee2e2",color:C.danger}}><Icon name="trash" size={16}/></button>}
+                {(()=>{const btn={height:34,borderRadius:10,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"0 12px",fontSize:12.5,fontWeight:700,flexShrink:0};return<>
+                {!isInativo&&m.phone&&<a href={whatsappLink(m.phone)} target="_blank" rel="noopener noreferrer" style={{...btn,background:"#dcfce7",color:"#166534",textDecoration:"none"}}><Icon name="whatsapp" size={15}/>WhatsApp</a>}
+                {!isInativo&&<button onClick={()=>openEdit(m)} style={{...btn,background:C.primary+"15",color:C.primary}}><Icon name="edit" size={15}/>Editar</button>}
+                {!isInativo&&session?.role==="admin"&&<button onClick={()=>{setNewPw("123456");setPwModal(m.id)}} style={{...btn,background:"#e0e7ff",color:"#4338ca"}}><Icon name="key" size={15}/>Senha</button>}
+                {!isInativo&&canInactivate&&<button onClick={()=>{setInactivateModal(m.id);setInactiveReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={15}/>Inativar</button>}
+                {!isInativo&&!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button onClick={()=>{setRequestInactModal(m.id);setRequestInactReason("")}} style={{...btn,background:"#fef3c7",color:C.warning}}><Icon name="pause" size={15}/>Pedir inativação</button>}
+                {!canInactivate&&(session?.role==="leader"||session?.role==="secretary")&&<button onClick={()=>{setRequestDeleteModal(m.id);setRequestDeleteReason("")}} style={{...btn,background:"#fee2e2",color:C.danger}}><Icon name="trash" size={15}/>Pedir exclusão</button>}
+                {isInativo&&canInactivate&&<button onClick={()=>setReactivateModal(m.id)} style={{...btn,background:"#dcfce7",color:C.success}}><Icon name="play" size={15}/>Reativar</button>}
+                {session?.role==="admin"&&<button onClick={()=>{setDeleteId(m.id);setDeleteReason("")}} style={{...btn,background:"#fee2e2",color:C.danger}}><Icon name="trash" size={15}/>Excluir</button>}
                 </>})()}
               </div>
             </div>
@@ -2487,7 +2490,17 @@ function MembersPanel({session,showToast}){
       <MemberSearchModal open={showInviterSearch} title="Quem convidou?" members={members} onSelect={m=>setForm(p=>({...p,invited_by:m.name}))} onClose={()=>setShowInviterSearch(false)}/>
       {cardModal&&<MemberCard member={cardModal} cells={cells} onClose={()=>setCardModal(null)}/>}
       {pwModal&&<Modal open title="Redefinir Senha" onClose={()=>setPwModal(null)}><p style={{fontSize:13,color:"#64748b",lineHeight:1.5,margin:"0 0 14px"}}>Senha temporária para <b>{members.find(x=>x.id===pwModal)?.name||"esta pessoa"}</b>. Avise ela — ao entrar no sistema, vai ser pedido pra criar uma senha nova.</p><Inp label="Senha temporária" value={newPw} onChange={setNewPw} placeholder="Mínimo 6 caracteres"/><Btn full onClick={resetPw}>Redefinir Senha</Btn></Modal>}
-      {deleteId&&<Modal open title="Confirmar Exclusão" onClose={()=>setDeleteId(null)}><p style={{color:"#64748b",marginBottom:16}}>Remover permanentemente?</p><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Btn variant="ghost" onClick={()=>setDeleteId(null)}>Cancelar</Btn><Btn variant="danger" onClick={del}>Excluir</Btn></div></Modal>}
+      {deleteId&&<Modal open title="Excluir Permanentemente" onClose={()=>setDeleteId(null)}>
+        <div style={{background:"#fef2f2",border:"1px solid #fecaca",borderRadius:12,padding:"12px 14px",marginBottom:16}}>
+          <p style={{color:"#991b1b",fontSize:13,fontWeight:700,margin:0}}>⚠️ Isto apaga o cadastro para sempre e NÃO dá pra desfazer. Na dúvida, use "Inativar" no lugar — o inativo some das listas, mas pode voltar depois.</p>
+        </div>
+        <p style={{fontSize:13,color:"#64748b",marginBottom:12}}>Informe o motivo da exclusão:</p>
+        <Textarea label="Justificativa" value={deleteReason} onChange={setDeleteReason} placeholder="Ex: cadastro duplicado, criado por engano..." rows={3}/>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginTop:8}}>
+          <Btn variant="ghost" onClick={()=>setDeleteId(null)}>Cancelar</Btn>
+          <Btn variant="danger" onClick={del}>Excluir</Btn>
+        </div>
+      </Modal>}
 
       <Modal open={!!inactivateModal} onClose={()=>setInactivateModal(null)} title="Inativar Membro">
         <div style={{background:"#fef2f2",border:"1px solid #fecaca",borderRadius:12,padding:"12px 14px",marginBottom:16}}>
